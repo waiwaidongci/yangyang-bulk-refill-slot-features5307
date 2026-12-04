@@ -1,0 +1,258 @@
+[
+  {
+    "action": "stage-catalog",
+    "data": {
+      "key": "main",
+      "candidates": [
+        {
+          "id": "north",
+          "title": "North refill slot",
+          "facets": {
+            "product": 1,
+            "fallback_ml": 1000,
+            "station": 1,
+            "walk_seconds": 0,
+            "serving_ml": 100
+          },
+          "begin": 0,
+          "end": 10000
+        }
+      ],
+      "aliases": {}
+    },
+    "expect": {"revision": 1, "created": true}
+  },
+  {
+    "action": "stage-policy",
+    "data": {
+      "key": "main",
+      "policy": {
+        "contract": 1,
+        "max_age": 60,
+        "fallback_pct": 50,
+        "uptime_grace": 0,
+        "soon_minutes": 3,
+        "window_minutes": 10,
+        "walk_weight": 2
+      }
+    },
+    "expect": {"revision": 1}
+  },
+  {
+    "action": "publish-catalog",
+    "data": {"key": "main", "revision": 1, "generation": 0, "reason": "old meter catalog"},
+    "expect": {"generation": 1}
+  },
+  {
+    "action": "publish-policy",
+    "data": {"key": "main", "revision": 1, "generation": 0, "reason": "deciliter reading rules"},
+    "expect": {"generation": 1}
+  },
+  {
+    "action": "record-signal",
+    "data": {
+      "event": "old-meter-80dl",
+      "subject": "north",
+      "kind": "capacity",
+      "time": 140,
+      "value": 80,
+      "details": {"key": "main", "station": 1, "contract": 1}
+    },
+    "expect": {"inserted": true}
+  },
+  {
+    "action": "rank-refill-slots",
+    "data": {
+      "key": "main",
+      "decision": "ms-keep",
+      "time": 150,
+      "product": 1,
+      "quantity_ml": 400
+    },
+    "expect": {"count": 1, "contract": 1}
+  },
+  {
+    "action": "rank-refill-slots",
+    "data": {
+      "key": "main",
+      "decision": "ms-qty",
+      "time": 150,
+      "product": 1,
+      "quantity_ml": 500,
+      "minimum_ml": 100
+    },
+    "expect": {"count": 1, "contract": 1}
+  },
+  {
+    "action": "stage-catalog",
+    "data": {
+      "key": "main",
+      "candidates": [
+        {
+          "id": "north",
+          "title": "North refill slot",
+          "facets": {
+            "product": 1,
+            "fallback_ml": 1000,
+            "station": 1,
+            "walk_seconds": 0,
+            "serving_ml": 200
+          },
+          "begin": 0,
+          "end": 10000
+        }
+      ],
+      "aliases": {}
+    },
+    "expect": {"revision": 2, "created": true}
+  },
+  {
+    "action": "stage-policy",
+    "data": {
+      "key": "main",
+      "policy": {
+        "contract": 2,
+        "max_age": 60,
+        "fallback_pct": 50,
+        "uptime_grace": 0,
+        "soon_minutes": 3,
+        "window_minutes": 10,
+        "walk_weight": 2
+      }
+    },
+    "expect": {"revision": 2}
+  },
+  {
+    "action": "record-signal",
+    "data": {
+      "event": "new-meter-1000ml",
+      "subject": "north",
+      "kind": "capacity",
+      "time": 145,
+      "value": 1000,
+      "details": {"key": "main", "station": 1, "contract": 2}
+    },
+    "expect": {"inserted": true}
+  },
+  {
+    "action": "switch-meter",
+    "data": {
+      "key": "main",
+      "time": 200,
+      "reason": "replace north meter: dl to ml",
+      "catalog": {"revision": 2, "generation": 1},
+      "policy": {"revision": 2, "generation": 1}
+    },
+    "expect": {
+      "switched": true,
+      "catalog_generation": 2,
+      "policy_generation": 2,
+      "checked": 2,
+      "canceled_count": 1,
+      "unchanged_count": 1,
+      "canceled_orders": ["ms-qty"],
+      "unchanged": ["ms-keep"]
+    }
+  },
+  {
+    "action": "confirm-order",
+    "data": {"decision": "ms-qty", "time": 201, "note": "changed quantity"},
+    "error": 409
+  },
+  {
+    "action": "inspect-order",
+    "data": {"decision": "ms-qty"},
+    "expect": {
+      "state": "canceled",
+      "reason": "available_changed",
+      "top_slot": "north",
+      "top_serving_ml": 500
+    }
+  },
+  {
+    "action": "confirm-order",
+    "data": {"decision": "ms-keep", "time": 201, "note": "top and quantity unchanged"},
+    "expect": {"confirmed": true, "state": "confirmed"}
+  },
+  {
+    "action": "inspect-decision",
+    "data": {"decision": "ms-keep"},
+    "expect": {"decision": "ms-keep"}
+  },
+  {
+    "action": "stage-catalog",
+    "data": {
+      "key": "main",
+      "candidates": [
+        {
+          "id": "north",
+          "title": "North refill slot",
+          "facets": {
+            "product": 1,
+            "fallback_ml": 1000,
+            "station": 1,
+            "walk_seconds": 0,
+            "serving_ml": 300
+          },
+          "begin": 0,
+          "end": 10000
+        }
+      ],
+      "aliases": {}
+    },
+    "expect": {"revision": 3}
+  },
+  {
+    "action": "stage-policy",
+    "data": {
+      "key": "main",
+      "policy": {
+        "contract": 2,
+        "max_age": 90,
+        "fallback_pct": 50,
+        "uptime_grace": 0,
+        "soon_minutes": 3,
+        "window_minutes": 10,
+        "walk_weight": 2
+      }
+    },
+    "expect": {"revision": 3}
+  },
+  {
+    "action": "switch-meter",
+    "data": {
+      "key": "main",
+      "time": 210,
+      "reason": "stale generation must fail atomically",
+      "catalog": {"revision": 3, "generation": 1},
+      "policy": {"revision": 3, "generation": 2}
+    },
+    "error": 409
+  },
+  {
+    "action": "switch-meter",
+    "data": {
+      "key": "main",
+      "time": 300,
+      "reason": "switch back to the original meter generation",
+      "catalog": {"revision": 1, "generation": 2},
+      "policy": {"revision": 1, "generation": 2}
+    },
+    "expect": {
+      "switched": true,
+      "catalog_generation": 3,
+      "policy_generation": 3,
+      "checked": 0
+    }
+  },
+  {
+    "action": "inspect-order",
+    "data": {"decision": "ms-qty"},
+    "expect": {"state": "canceled"}
+  },
+  {
+    "action": "list-orders",
+    "data": {"key": "main"},
+    "expect": {"total": 2, "counts": {"canceled": 1, "confirmed": 1}}
+  }
+]

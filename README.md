@@ -11,9 +11,12 @@ python3 -m service actions
 python3 -m service --db state/demo.sqlite3 demo
 python3 -m service --db state/demo.sqlite3 audit
 python3 -m service --db state/demo.sqlite3 serve
+python3 -m service --db state/meter-switch.sqlite3 demo --scenario fixtures/meter-switch.json
 ```
 
 使用 Python 3.11.2。CLI、HTTP 服务和测试仅依赖标准库。已有 pytest 的环境可直接执行 `pytest -q`。
+
+换机（新旧流量计同报）的原子目录/规则切换、待确认单按原查询时点复算、撤单与并发确认语义见 [换表切换说明](docs/METER_SWITCH.md)。
 
 ## 容器
 

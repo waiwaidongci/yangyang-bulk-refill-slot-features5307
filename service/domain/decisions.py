@@ -92,7 +92,7 @@ def reuse(db, request):
     return None
 
 
-def finish(db, data, permitted, require_fresh=True):
+def finish(db, data, permitted, require_fresh=True, allow_stale=None):
     record = read(db, data["decision"])
     state = data["state"]
     note = data.get("note", "")
@@ -106,7 +106,11 @@ def finish(db, data, permitted, require_fresh=True):
             raise ServiceError(409, "decision_closed", "This decision already has a different disposition")
         return {"decision": record["decision"], "closed": False, "disposition": existing}
     if require_fresh and stale_sources(db, record):
-        raise ServiceError(409, "stale_decision", "Referenced sources have moved; issue a new decision")
+        # A meter-switch reconciliation may have verified that the preferred
+        # slot and obtainable quantity are unchanged; such an order is still
+        # confirmable even though the release pointers moved.
+        if allow_stale is None or not allow_stale(db, record):
+            raise ServiceError(409, "stale_decision", "Referenced sources have moved; issue a new decision")
     db.execute(
         "INSERT INTO disposition VALUES (?,?,?,?)", (record["decision"], when, state, note),
     )

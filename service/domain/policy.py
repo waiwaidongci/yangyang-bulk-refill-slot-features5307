@@ -1,6 +1,7 @@
 """Point-in-time dispenser capacity with unit compatibility and staleness fallbacks."""
 from fractions import Fraction
 
+from ..codec import decode
 from ..errors import ServiceError
 from . import catalog, revisions, signals
 
@@ -24,12 +25,33 @@ def validate(data):
 
 def check_signal(db, data):
     entry = signals.Observation.parse(data)
-    listing = revisions.load(db, "catalog", entry.details["key"])
+    key = entry.details["key"]
+    # The active catalog always exists for a usable key; ranking iterates only
+    # its candidates, but intake must still collect readings from the previous
+    # or not-yet-published meter generation during a swap overlap.
+    listing = revisions.load(db, "catalog", key)
     item = listing.content["candidates"].get(entry.subject)
-    if item is None:
-        raise ServiceError(404, "station_missing", "Observation references an unknown refill slot")
-    if entry.details["station"] != item["facets"]["station"]:
-        raise ServiceError(409, "station_reassigned", "Observation does not match station identity")
+    if item is not None:
+        if entry.details["station"] != item["facets"]["station"]:
+            raise ServiceError(409, "station_reassigned", "Observation does not match station identity")
+    else:
+        # The subject is not a device of the catalog currently in use.  Accept
+        # the reading when some stored catalog snapshot (an older released
+        # generation or a staged replacement) binds this subject to the reported
+        # station; otherwise it is genuinely unknown.
+        known = False
+        rows = db.execute(
+            "SELECT content FROM snapshot WHERE namespace='catalog' AND name=? ORDER BY revision",
+            (key,),
+        ).fetchall()
+        for row in rows:
+            content = decode(row["content"].encode())
+            candidate = content.get("candidates", {}).get(entry.subject)
+            if candidate is not None and entry.details["station"] == candidate["facets"]["station"]:
+                known = True
+                break
+        if not known:
+            raise ServiceError(404, "station_missing", "Observation references an unknown refill slot")
     if entry.kind == "downtime":
         revisions.number(entry.value, 0, 86400)
         return
